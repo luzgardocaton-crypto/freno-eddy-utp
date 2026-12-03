@@ -1,0 +1,2548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Freno electromagnético por corrientes de Eddy — Simulación en tiempo real (UTP)</title>
+  <!-- Biblioteca Three.js r128 para el renderizado 3D de la maqueta -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    /* ==========================================================================
+       1. VARIABLES DE DISEÑO Y ESTÉTICA ACADÉMICA LIMPIA
+       ========================================================================== */
+    :root {
+      --bg-page: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border-color: #dce2ec;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --accent-utp: #b91c1c;
+      --accent-navy: #1e293b;
+
+      /* Colores exactos según entrehierro */
+      --gap-2mm: #dc2626; /* Rojo */
+      --gap-4mm: #ea580c; /* Naranja */
+      --gap-6mm: #16a34a; /* Verde */
+      --gap-8mm: #2563eb; /* Azul */
+
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ==========================================================================
+       2. ENCABEZADO INSTITUCIONAL / ACADÉMICO
+       ========================================================================== */
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 0.55rem 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .header-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .title-group h1 {
+      font-size: clamp(1rem, 1.85vw, 1.28rem);
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+    }
+
+    .title-group p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      margin-top: 0.05rem;
+    }
+
+    .badge-academic {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 0.25rem 0.75rem;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--accent-utp);
+    }
+
+    /* ==========================================================================
+       3. CONTENEDOR PRINCIPAL Y GRID RESPONSIVE (TODO EN UN PANTALLAZO)
+       ========================================================================== */
+    main {
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0.75rem 1.15rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.85rem;
+    }
+
+    @media (min-width: 960px) {
+      .workspace-grid {
+        grid-template-columns: minmax(500px, 56%) 1fr;
+        align-items: stretch;
+      }
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 0.8rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.45rem;
+      margin-bottom: 0.55rem;
+      border-bottom: 1px solid var(--border-color);
+      flex-wrap: wrap;
+    }
+
+    .card-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .card-subtitle {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       4. INDICADOR LED Y CARTEL DE ESTADO DE LA ESCENA 3D
+       ========================================================================== */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.4rem 0.75rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .led-bulb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(0, 0, 0, 0.25);
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .led-green {
+      background-color: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .led-red {
+      background-color: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.7);
+    }
+
+    .status-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 0.86rem;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+    }
+
+    .geometry-badge {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 440px;
+      background-color: #fcfce8;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .canvas-wrapper:active {
+      cursor: grabbing;
+    }
+
+    .canvas-wrapper canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Superposición superior minimalista y translúcida (4 Fases) */
+    .scene-top-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .stage-banner-box {
+      background: rgba(255, 255, 255, 0.74);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-radius: 10px;
+      padding: 0.32rem 0.7rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.6rem;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .stage-banner-title {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #0f172a;
+    }
+
+    .stage-banner-sub {
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .phases-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.28rem;
+    }
+
+    .phase-pill {
+      background: rgba(255, 255, 255, 0.64);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 999px;
+      padding: 0.18rem 0.35rem;
+      text-align: center;
+      font-size: 0.63rem;
+      font-weight: 600;
+      color: #64748b;
+      transition: all 0.2s ease;
+      line-height: 1.2;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.28rem;
+    }
+
+    .phase-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: 0.55;
+      flex-shrink: 0;
+    }
+
+    .phase-pill.active {
+      background: rgba(15, 23, 42, 0.88);
+      border-color: rgba(15, 23, 42, 0.9);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+
+    .phase-pill.active .phase-dot {
+      opacity: 1;
+      background: #38bdf8;
+    }
+
+    .phase-pill.active.phase-braking {
+      background: rgba(185, 28, 28, 0.9);
+      border-color: rgba(220, 38, 38, 0.9);
+    }
+
+    .phase-pill.active.phase-braking .phase-dot {
+      background: #fde047;
+    }
+
+    .phase-pill.active.phase-free {
+      background: rgba(21, 128, 61, 0.9);
+      border-color: rgba(22, 163, 74, 0.9);
+    }
+
+    .phase-pill.active.phase-free .phase-dot {
+      background: #86efac;
+    }
+
+    /* Superposición inferior compacta: 4 Simulaciones estilizadas */
+    .scene-bottom-hud {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .sim-cards-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 0.25rem;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #475569;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
+    }
+
+    .sim-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.32rem;
+      pointer-events: auto;
+    }
+
+    @media (min-width: 460px) {
+      .sim-cards-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .sim-stage-card {
+      position: relative;
+      background: rgba(255, 255, 255, 0.74);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      border-left-width: 3.5px;
+      border-radius: 9px;
+      padding: 0.28rem 0.45rem;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.14s ease, background-color 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .sim-stage-card:hover {
+      background: rgba(255, 255, 255, 0.92);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+    }
+
+    .sim-stage-card.selected {
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .sim-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.2rem;
+      font-size: 0.65rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+
+    .sim-eff-badge {
+      font-size: 0.56rem;
+      font-weight: 700;
+      padding: 0.05rem 0.3rem;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.06);
+      color: #334155;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .sim-card-times {
+      margin-top: 0.16rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.25rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.6rem;
+      color: #475569;
+    }
+
+    .sim-card-times strong {
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .scene-hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      pointer-events: none;
+    }
+
+    .scene-hint-pill {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      border-radius: 999px;
+      padding: 0.18rem 0.6rem;
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: #475569;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .scene-cam-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.25);
+      border-radius: 999px;
+      padding: 0.2rem 0.65rem;
+      font-size: 0.67rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: background-color 0.15s ease;
+    }
+
+    .scene-cam-btn:hover {
+      background: #0f172a;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 215px;
+      background-color: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    @media (min-width: 960px) {
+      .chart-wrapper {
+        height: 215px;
+      }
+    }
+
+    .chart-wrapper canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ==========================================================================
+       5. PANEL DE CONTROLES INTERACTIVOS (UBICADO BAJO LA GRÁFICA DERECHA)
+       ========================================================================== */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 0.6rem;
+    }
+
+    .slider-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.55rem 0.75rem;
+    }
+
+    .slider-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.35rem;
+      flex-wrap: wrap;
+    }
+
+    .slider-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .gap-value-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: var(--gap-2mm);
+      transition: background-color 0.2s ease;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+      cursor: pointer;
+      accent-color: var(--accent-navy);
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .color-legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.45rem;
+      margin-top: 0.35rem;
+      padding-top: 0.35rem;
+      border-top: 1px dashed var(--border-color);
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-weight: 500;
+    }
+
+    .swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2.5px;
+      display: inline-block;
+    }
+
+    .buttons-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.45rem;
+    }
+
+    @media (min-width: 540px) {
+      .buttons-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    button.ctrl-btn {
+      min-height: 36px;
+      padding: 0.38rem 0.55rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      font-size: 0.79rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      transition: transform 0.08s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button.ctrl-btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-start {
+      background-color: #15803d;
+      border-color: #166534;
+      color: #ffffff;
+    }
+    .btn-start:hover {
+      background-color: #166534;
+    }
+
+    .btn-brake {
+      background-color: #dc2626;
+      border-color: #b91c1c;
+      color: #ffffff;
+    }
+    .btn-brake:hover {
+      background-color: #b91c1c;
+    }
+
+    .btn-release {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+    .btn-release:hover {
+      background-color: #e2e8f0;
+    }
+
+    .btn-reset {
+      background-color: #1e293b;
+      border-color: #0f172a;
+      color: #ffffff;
+    }
+    .btn-reset:hover {
+      background-color: #334155;
+    }
+
+    .btn-ideal {
+      width: 100%;
+      min-height: 36px;
+      background: linear-gradient(135deg, #1d4ed8 0%, #0f172a 100%);
+      border-color: #1e40af;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(29, 78, 216, 0.22);
+    }
+    .btn-ideal:hover {
+      background: linear-gradient(135deg, #1e40af 0%, #020617 100%);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      padding: 0.38rem 0.65rem;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent-navy);
+      cursor: pointer;
+    }
+
+    .inline-notice {
+      font-size: 0.72rem;
+      color: #b45309;
+      font-weight: 600;
+    }
+
+    .analytical-mini-grid {
+      margin-top: 0.5rem;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+
+    .analytical-mini-card {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.4rem 0.6rem;
+    }
+
+    .analytical-mini-label {
+      font-size: 0.67rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    .analytical-mini-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 0.12rem;
+    }
+
+    /* ==========================================================================
+       6. PANEL DE DATOS EN VIVO (TELEMETRÍA COMPACTA)
+       ========================================================================== */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.6rem;
+    }
+
+    @media (min-width: 768px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+    }
+
+    .metric-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.55rem 0.75rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .metric-label {
+      font-size: 0.71rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 0.18rem;
+    }
+
+    .metric-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(1rem, 1.5vw, 1.18rem);
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .metric-sub {
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      margin-top: 0.15rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* ==========================================================================
+       7. PIE ACADÉMICO CON ECUACIONES DEL MODELO DE PRIMER ORDEN
+       ========================================================================== */
+    .equations-footer {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 0.45rem 0.85rem;
+      box-shadow: var(--shadow-sm);
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.4rem 0.75rem;
+    }
+
+    .eq-item {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.7rem;
+      color: var(--text-primary);
+      background-color: var(--bg-subtle);
+      padding: 0.16rem 0.45rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-color);
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       ENCABEZADO PRINCIPAL
+       ======================================================================== -->
+  <header>
+    <div class="header-inner">
+      <div class="title-group">
+        <h1>Freno electromagnético por corrientes de Eddy — Simulación en tiempo real (UTP)</h1>
+        <p>Modelo dinámico de primer orden con inducción magnética axial de imanes permanentes de NdFeB</p>
+      </div>
+      <div class="badge-academic">
+        <span class="badge-dot"></span>
+        <span>Ingeniería Mecánica / Mecatrónica · UTP</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       CUERPO PRINCIPAL: MAQUETA 3D + GRÁFICA EN VIVO Y CONTROLES
+       ======================================================================== -->
+  <main>
+    <section class="workspace-grid">
+      <!-- COLUMNA IZQUIERDA: MAQUETA 3D INTERACTIVA -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Maqueta 3D — Prototipo de Freno</div>
+            <div class="card-subtitle">Disco de Al (Ø 100 mm) · 4 postes telescópicos e imanes NdFeB (r = 35 mm)</div>
+          </div>
+          <span class="geometry-badge" id="tauBadge">T = 20.00 s</span>
+        </div>
+
+        <!-- LED verde/rojo y cartel de estado -->
+        <div class="status-bar">
+          <div class="status-indicator">
+            <span id="statusLed" class="led-bulb led-red" aria-label="Indicador LED de estado"></span>
+            <span id="statusBanner" class="status-text">DISCO DETENIDO</span>
+          </div>
+          <span class="geometry-badge" id="omegaReadout">ω = 0.00 rad/s</span>
+        </div>
+
+        <!-- Lienzo WebGL 3D de la maqueta física -->
+        <div class="canvas-wrapper" id="sceneContainer">
+          <canvas id="sceneCanvas"></canvas>
+
+          <!-- Cartel superior en el espacio amarillo: Etapa activa y 4 Fases -->
+          <div class="scene-top-hud">
+            <div class="stage-banner-box">
+              <div class="stage-banner-title" id="stageBannerTitle">ETAPA 4/4 · d = 2.0 mm</div>
+              <div class="stage-banner-sub" id="stageBannerSub">FASE 4: DETENIDO · EFICACIA: MÁXIMA</div>
+            </div>
+            <div class="phases-strip" aria-label="4 fases del ciclo de frenado">
+              <div class="phase-pill" id="phasePill1"><span class="phase-dot"></span><span>1. Libre</span></div>
+              <div class="phase-pill" id="phasePill2"><span class="phase-dot"></span><span>2. Acercando</span></div>
+              <div class="phase-pill" id="phasePill3"><span class="phase-dot"></span><span>3. Frenando</span></div>
+              <div class="phase-pill active" id="phasePill4"><span class="phase-dot"></span><span>4. Detenido</span></div>
+            </div>
+          </div>
+
+          <!-- Panel inferior en el espacio amarillo: Las 4 Simulaciones y sus tiempos -->
+          <div class="scene-bottom-hud">
+            <div class="sim-cards-header">
+              <span>4 SIMULACIONES DEL PROYECTO</span>
+              <span>Sin freno: 68.02 s</span>
+            </div>
+            <div class="sim-cards-grid" id="simCardsGrid">
+              <button type="button" class="sim-stage-card" data-gap="8" id="simCard8" style="border-left-color:#2563eb;">
+                <div class="sim-card-top">
+                  <span>1/4 · 8 mm</span>
+                  <span class="sim-eff-badge">Débil</span>
+                </div>
+                <div class="sim-card-times">
+                  <span>Esp: <strong>13.02s</strong></span>
+                  <span>Med: <strong id="simMeasured8">—</strong></span>
+                </div>
+              </button>
+
+              <button type="button" class="sim-stage-card" data-gap="6" id="simCard6" style="border-left-color:#16a34a;">
+                <div class="sim-card-top">
+                  <span>2/4 · 6 mm</span>
+                  <span class="sim-eff-badge">Leve</span>
+                </div>
+                <div class="sim-card-times">
+                  <span>Esp: <strong>7.96s</strong></span>
+                  <span>Med: <strong id="simMeasured6">—</strong></span>
+                </div>
+              </button>
+
+              <button type="button" class="sim-stage-card" data-gap="4" id="simCard4" style="border-left-color:#ea580c;">
+                <div class="sim-card-top">
+                  <span>3/4 · 4 mm</span>
+                  <span class="sim-eff-badge">Eficaz</span>
+                </div>
+                <div class="sim-card-times">
+                  <span>Esp: <strong>4.76s</strong></span>
+                  <span>Med: <strong id="simMeasured4">—</strong></span>
+                </div>
+              </button>
+
+              <button type="button" class="sim-stage-card selected" data-gap="2" id="simCard2" style="border-left-color:#dc2626;">
+                <div class="sim-card-top">
+                  <span>4/4 · 2 mm</span>
+                  <span class="sim-eff-badge">Máxima</span>
+                </div>
+                <div class="sim-card-times">
+                  <span>Esp: <strong>2.93s</strong></span>
+                  <span>Med: <strong id="simMeasured2">—</strong></span>
+                </div>
+              </button>
+            </div>
+
+            <div class="scene-hud-bar">
+              <span class="scene-hint-pill">Arrastra para rotar 3D · Rueda: zoom</span>
+              <button type="button" id="btnResetCam" class="scene-cam-btn">↺ Vista 3D</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- COLUMNA DERECHA: GRÁFICA EN VIVO N(t) Y CONTROLES DE SIMULACIÓN -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Respuesta Dinámica N(t) en Tiempo Real</div>
+            <div class="card-subtitle">Velocidad angular (rpm) vs. tiempo (s) · Umbral de detención: 5 rpm</div>
+          </div>
+          <span class="geometry-badge" id="chartLegendStatus">Sin freno ref.: 68.02 s</span>
+        </div>
+
+        <div class="chart-wrapper" id="chartContainer">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+
+        <!-- Controles experimentales organizados justo debajo del gráfico -->
+        <div class="controls-panel">
+          <div class="slider-box">
+            <div class="slider-header">
+              <label for="airGapSlider" class="slider-label">Entrehierro axial (d):</label>
+              <span id="airGapValueBadge" class="gap-value-pill">2.0 mm</span>
+            </div>
+            <input
+              type="range"
+              id="airGapSlider"
+              min="2"
+              max="8"
+              step="0.5"
+              value="2"
+              aria-label="Entrehierro en milímetros"
+            />
+            <div class="slider-ticks">
+              <span>2 mm</span>
+              <span>3</span>
+              <span>4 mm</span>
+              <span>5</span>
+              <span>6 mm</span>
+              <span>7</span>
+              <span>8 mm</span>
+            </div>
+            <div class="color-legend-bar">
+              <span class="legend-chip"><span class="swatch" style="background:#dc2626;"></span>2 mm: Rojo</span>
+              <span class="legend-chip"><span class="swatch" style="background:#ea580c;"></span>4 mm: Naranja</span>
+              <span class="legend-chip"><span class="swatch" style="background:#16a34a;"></span>6 mm: Verde</span>
+              <span class="legend-chip"><span class="swatch" style="background:#2563eb;"></span>8 mm: Azul</span>
+            </div>
+          </div>
+
+          <div class="buttons-grid">
+            <button type="button" id="btnStart" class="ctrl-btn btn-start">▶ Iniciar giro</button>
+            <button type="button" id="btnBrake" class="ctrl-btn btn-brake">🧲 Activar freno</button>
+            <button type="button" id="btnRelease" class="ctrl-btn btn-release">⏏ Liberar</button>
+            <button type="button" id="btnReset" class="ctrl-btn btn-reset">↺ Reiniciar</button>
+          </div>
+
+          <button type="button" id="btnIdealMeasure" class="ctrl-btn btn-ideal">SIMULACION IDEAL</button>
+
+          <div class="checkbox-row">
+            <label class="checkbox-label" for="chkReference">
+              <input type="checkbox" id="chkReference" checked />
+              <span>Mostrar curva de referencia sin freno</span>
+            </label>
+            <span id="noticeText" class="inline-notice"></span>
+          </div>
+        </div>
+
+        <!-- Resumen analítico rápido al pie del panel derecho -->
+        <div class="analytical-mini-grid">
+          <div class="analytical-mini-card">
+            <div class="analytical-mini-label">Constante electromagnética T<sub>e</sub>(d)</div>
+            <div id="teReadout" class="analytical-mini-val">0.900 s</div>
+          </div>
+          <div class="analytical-mini-card">
+            <div class="analytical-mini-label">Constante equivalente T</div>
+            <div id="teqReadout" class="analytical-mini-val">0.861 s (con freno)</div>
+          </div>
+          <div class="analytical-mini-card">
+            <div class="analytical-mini-label">Detención teórica (freno continuo)</div>
+            <div id="tTheoReadout" class="analytical-mini-val">2.93 s</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         PANEL DE DATOS EN VIVO (5 INDICADORES EXIGIDOS)
+         ====================================================================== -->
+    <section class="telemetry-grid" aria-label="Panel de datos en vivo">
+      <div class="metric-card">
+        <div class="metric-label">N actual (rpm)</div>
+        <div class="metric-value" id="metricN">0.0 rpm</div>
+        <div class="metric-sub">Inicial N₀ = 150 rpm</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">Tiempo transcurrido (s)</div>
+        <div class="metric-value" id="metricTime">0.00 s</div>
+        <div class="metric-sub">Reloj real (rAF)</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">Tiempo de detención final (s)</div>
+        <div class="metric-value" id="metricStopTime">—</div>
+        <div class="metric-sub">Cruce por N = 5 rpm</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">B(d) actual (T)</div>
+        <div class="metric-value" id="metricB">0.4005 T</div>
+        <div class="metric-sub" id="metricBSub">Para d = 2.0 mm</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-label">% de reducción vs. sin freno</div>
+        <div class="metric-value" id="metricReduction">—</div>
+        <div class="metric-sub">Base sin freno: 68.02 s</div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         REFERENCIA DE ECUACIONES Y PARÁMETROS DEL PAPER
+         ====================================================================== -->
+    <footer class="equations-footer">
+      <span class="eq-item">dN/dt = −N / T</span>
+      <span class="eq-item">T = 1 / (1/T_e + 1/T_fric), T_fric = 20 s</span>
+      <span class="eq-item">T_e = T_cal · (B(2 mm) / B(d))², T_cal = 0.90 s</span>
+      <span class="eq-item">B(d) = 0.5·Br·[(L+d)/√((L+d)²+R²) − d/√(d²+R²)]</span>
+      <span class="eq-item">Br = 1.40 T · L = 0.010 m · R = 0.010 m · Ø_disco = 100 mm</span>
+    </footer>
+  </main>
+
+  <!-- ========================================================================
+       LÓGICA DE FÍSICA, RENDERIZADO CANVAS 2D Y GRÁFICA EN TIEMPO REAL
+       ======================================================================== -->
+  <script>
+    (() => {
+      "use strict";
+
+      /* ======================================================================
+         1. CONSTANTES FÍSICAS Y GEOMÉTRICAS DEL MODELO (EXACTAS DEL PAPER)
+         ====================================================================== */
+      const PHYSICS = {
+        N0: 150.0,               // Velocidad angular inicial (rpm)
+        N_STOP: 5.0,             // Umbral de detención (rpm)
+        T_FRIC: 20.0,            // Constante de tiempo por fricción en rodamientos (s)
+        T_CAL: 0.90,             // Constante de tiempo calibrada a d = 2 mm (s)
+        BR: 1.40,                // Remanencia magnética NdFeB (T)
+        L: 0.010,                // Espesor/longitud axial del imán (m) -> 10 mm
+        R: 0.010,                // Radio del imán cilíndrico (m) -> 10 mm
+        DISK_DIAMETER_MM: 100.0, // Diámetro del disco de aluminio (mm)
+        MAGNET_PITCH_MM: 35.0,   // Distancia radial del centro a cada imán (mm)
+        T_NO_BRAKE_REF: 20.0 * Math.log(150.0 / 5.0) // 68.0239476... s
+      };
+
+      /**
+       * Calcula la densidad de flujo magnético axial B(d) en Teslas
+       * para un entrehierro d expresado en metros.
+       */
+      function computeMagneticFieldB(dMeters) {
+        const term1 = (PHYSICS.L + dMeters) / Math.hypot(PHYSICS.L + dMeters, PHYSICS.R);
+        const term2 = dMeters / Math.hypot(dMeters, PHYSICS.R);
+        return 0.5 * PHYSICS.BR * (term1 - term2);
+      }
+
+      // Campo magnético de referencia a d = 2 mm (0.002 m)
+      const B_AT_2MM = computeMagneticFieldB(0.002);
+
+      /**
+       * Calcula la constante de tiempo electromagnética T_e(d) en segundos
+       * para un entrehierro d_mm en milímetros.
+       */
+      function computeTe(dMm) {
+        const Bd = computeMagneticFieldB(dMm / 1000.0);
+        const ratio = B_AT_2MM / Bd;
+        return PHYSICS.T_CAL * ratio * ratio;
+      }
+
+      /**
+       * Calcula la constante de tiempo total T (s) según si el freno está activo.
+       */
+      function computeTotalTau(dMm, isBrakeActive) {
+        if (!isBrakeActive) {
+          return PHYSICS.T_FRIC;
+        }
+        const Te = computeTe(dMm);
+        return 1.0 / (1.0 / Te + 1.0 / PHYSICS.T_FRIC);
+      }
+
+      /* ======================================================================
+         2. MAPEO DE COLOR SEGÚN ENTREHIERRO (2 mm Rojo, 4 Naranja, 6 Verde, 8 Azul)
+         ====================================================================== */
+      function getGapColor(dMm) {
+        const stops = [
+          { d: 2.0, rgb: [220, 38, 38] },   // Rojo (#dc2626)
+          { d: 4.0, rgb: [234, 88, 12] },   // Naranja (#ea580c)
+          { d: 6.0, rgb: [22, 163, 74] },   // Verde (#16a34a)
+          { d: 8.0, rgb: [37, 99, 235] }    // Azul (#2563eb)
+        ];
+
+        if (dMm <= 2.0) return "rgb(220, 38, 38)";
+        if (dMm >= 8.0) return "rgb(37, 99, 235)";
+
+        for (let i = 0; i < stops.length - 1; i++) {
+          const a = stops[i];
+          const b = stops[i + 1];
+          if (dMm >= a.d && dMm <= b.d) {
+            const t = (dMm - a.d) / (b.d - a.d);
+            const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t);
+            const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t);
+            const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t);
+            return `rgb(${r}, ${g}, ${bl})`;
+          }
+        }
+        return "rgb(220, 38, 38)";
+      }
+
+      /* ======================================================================
+         3. ESTADO GLOBAL DE LA SIMULACIÓN EN TIEMPO REAL
+         ====================================================================== */
+      const state = {
+        N: 0.0,                   // Velocidad actual (rpm)
+        theta: 0.0,               // Ángulo acumulado del disco (rad)
+        elapsedTime: 0.0,         // Tiempo transcurrido desde inicio de giro (s)
+        airGapMm: 2.0,            // Entrehierro seleccionado en slider (2 a 8 mm)
+        isRunning: false,         // Indica si el disco está en movimiento activo
+        isBrakeActive: false,     // Indica si los imanes están acoplados frenando
+        isStopped: true,          // Indica si alcanzó el umbral N <= 5 rpm o está detenido
+        isIdealRun: false,        // Indica si el ensayo actual se inició con Medido Ideal
+        stopTimeFinal: null,      // Instante exacto de detención (N = 5 rpm)
+        measuredTimes: {          // Registro de tiempos medidos para cada una de las 4 simulaciones
+          8: null,
+          6: null,
+          4: null,
+          2: null
+        },
+        magnetApproach: 0.0,      // Animación visual 0 (retraído) -> 1 (acoplado)
+        eddyPhase: 0.0,           // Fase de animación de anillos de corrientes de Eddy
+        history: [],              // Puntos { t, N, color } registrados en tiempo real
+        lastFrameTimestamp: null, // Marca de tiempo de requestAnimationFrame (ms)
+        lastSampleTime: -1        // Último tiempo de muestreo para optimizar historial
+      };
+
+      /* ======================================================================
+         4. REFERENCIAS A ELEMENTOS DEL DOM
+         ====================================================================== */
+      const dom = {
+        sceneContainer: document.getElementById("sceneContainer"),
+        sceneCanvas: document.getElementById("sceneCanvas"),
+        stageBannerTitle: document.getElementById("stageBannerTitle"),
+        stageBannerSub: document.getElementById("stageBannerSub"),
+        phasePill1: document.getElementById("phasePill1"),
+        phasePill2: document.getElementById("phasePill2"),
+        phasePill3: document.getElementById("phasePill3"),
+        phasePill4: document.getElementById("phasePill4"),
+        simCards: [
+          document.getElementById("simCard8"),
+          document.getElementById("simCard6"),
+          document.getElementById("simCard4"),
+          document.getElementById("simCard2")
+        ],
+        simMeasuredMap: {
+          8: document.getElementById("simMeasured8"),
+          6: document.getElementById("simMeasured6"),
+          4: document.getElementById("simMeasured4"),
+          2: document.getElementById("simMeasured2")
+        },
+        chartContainer: document.getElementById("chartContainer"),
+        chartCanvas: document.getElementById("chartCanvas"),
+        statusLed: document.getElementById("statusLed"),
+        statusBanner: document.getElementById("statusBanner"),
+        omegaReadout: document.getElementById("omegaReadout"),
+        tauBadge: document.getElementById("tauBadge"),
+        airGapSlider: document.getElementById("airGapSlider"),
+        airGapValueBadge: document.getElementById("airGapValueBadge"),
+        btnStart: document.getElementById("btnStart"),
+        btnBrake: document.getElementById("btnBrake"),
+        btnRelease: document.getElementById("btnRelease"),
+        btnReset: document.getElementById("btnReset"),
+        btnIdealMeasure: document.getElementById("btnIdealMeasure"),
+        chkReference: document.getElementById("chkReference"),
+        noticeText: document.getElementById("noticeText"),
+        btnResetCam: document.getElementById("btnResetCam"),
+        teReadout: document.getElementById("teReadout"),
+        teqReadout: document.getElementById("teqReadout"),
+        tTheoReadout: document.getElementById("tTheoReadout"),
+        metricN: document.getElementById("metricN"),
+        metricTime: document.getElementById("metricTime"),
+        metricStopTime: document.getElementById("metricStopTime"),
+        metricB: document.getElementById("metricB"),
+        metricBSub: document.getElementById("metricBSub"),
+        metricReduction: document.getElementById("metricReduction")
+      };
+
+      const chartCtx = dom.chartCanvas.getContext("2d");
+
+      /* ======================================================================
+         5. GESTIÓN DE REDIMENSIONAMIENTO DE LIENZOS (ALTA DENSIDAD DPI)
+         ====================================================================== */
+      function resizeCanvasToContainer(canvas, container) {
+        const rect = container.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const width = Math.max(240, Math.floor(rect.width));
+        const height = Math.max(220, Math.floor(rect.height));
+
+        if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+        }
+        return { width, height, dpr };
+      }
+
+      /* ======================================================================
+         6. ACTUALIZACIÓN DE INTERFAZ DE ESTADO, TELEMETRÍA Y AVISOS
+         ====================================================================== */
+      function showNotice(message) {
+        dom.noticeText.textContent = message || "";
+      }
+
+      /**
+       * Actualiza el cartel superior de las 4 Fases y las 4 tarjetas de Simulación
+       * dentro del espacio amarillo de la maqueta 3D.
+       */
+      function updateSceneOverlayHUD() {
+        const stageMetaByGap = {
+          8: { stage: "ETAPA 1/4", efficacy: "DÉBIL" },
+          6: { stage: "ETAPA 2/4", efficacy: "LEVE" },
+          4: { stage: "ETAPA 3/4", efficacy: "EFICAZ" },
+          2: { stage: "ETAPA 4/4", efficacy: "MÁXIMA" }
+        };
+
+        const exactGap = Number.isInteger(state.airGapMm) ? state.airGapMm : null;
+        const meta = exactGap && stageMetaByGap[exactGap] ? stageMetaByGap[exactGap] : null;
+
+        let efficacyLabel = "INTERMEDIA";
+        if (meta) {
+          efficacyLabel = meta.efficacy;
+        } else if (state.airGapMm <= 3.0) {
+          efficacyLabel = "ALTA";
+        } else if (state.airGapMm <= 5.0) {
+          efficacyLabel = "EFICAZ";
+        } else if (state.airGapMm <= 7.0) {
+          efficacyLabel = "LEVE";
+        } else {
+          efficacyLabel = "DÉBIL";
+        }
+
+        const gapText = `${state.airGapMm.toFixed(1)} mm`;
+        const modeTag = state.isIdealRun ? " · MEDIDO IDEAL" : "";
+        dom.stageBannerTitle.textContent = meta
+          ? `${meta.stage} · d = ${gapText}${modeTag}`
+          : `ENSAYO · d = ${gapText}${modeTag}`;
+
+        // Determinar cuál de las 4 fases operativas está activa
+        let activePhase = 4;
+        let phaseText = "FASE 4: DETENIDO";
+
+        if (state.isStopped || !state.isRunning) {
+          activePhase = 4;
+          phaseText = state.magnetApproach > 0.15
+            ? "FASE 4: DETENIDO (REPOSO)"
+            : "FASE 4: DISCO DETENIDO";
+        } else if (state.isBrakeActive && state.magnetApproach < 0.9) {
+          activePhase = 2;
+          phaseText = "FASE 2: ACERCANDO IMANES";
+        } else if (state.isBrakeActive) {
+          activePhase = 3;
+          phaseText = `FASE 3: FRENANDO (${gapText})`;
+        } else {
+          activePhase = 1;
+          phaseText = state.magnetApproach > 0.15
+            ? "FASE 1: LIBERANDO / LIBRE"
+            : "FASE 1: GIRO LIBRE";
+        }
+
+        dom.stageBannerSub.textContent = `${phaseText} · EFICACIA: ${efficacyLabel}`;
+
+        const pills = [dom.phasePill1, dom.phasePill2, dom.phasePill3, dom.phasePill4];
+        pills.forEach((pill, idx) => {
+          const num = idx + 1;
+          pill.classList.remove("active", "phase-free", "phase-braking");
+          if (num === activePhase) {
+            pill.classList.add("active");
+            if (num === 1) pill.classList.add("phase-free");
+            if (num === 2 || num === 3) pill.classList.add("phase-braking");
+          }
+        });
+
+        // Actualizar selección y tiempos medidos de las 4 simulaciones (8, 6, 4 y 2 mm)
+        dom.simCards.forEach((card) => {
+          const cardGap = Number(card.dataset.gap);
+          const isSelected = Math.abs(state.airGapMm - cardGap) < 0.01;
+          const color = getGapColor(cardGap);
+          card.classList.toggle("selected", isSelected);
+          card.style.borderLeftColor = color;
+          card.style.borderTopColor = isSelected ? color : "rgba(15, 23, 42, 0.12)";
+          card.style.borderRightColor = isSelected ? color : "rgba(15, 23, 42, 0.12)";
+          card.style.borderBottomColor = isSelected ? color : "rgba(15, 23, 42, 0.12)";
+
+          const measuredVal = state.measuredTimes[cardGap];
+          const measuredEl = dom.simMeasuredMap[cardGap];
+          if (measuredEl) {
+            measuredEl.textContent = measuredVal !== null ? `${measuredVal.toFixed(2)}s` : "—";
+          }
+        });
+      }
+
+      function updateTelemetryUI() {
+        // 6.1 LED y cartel de estado ("GIRO LIBRE", "FRENANDO: X mm", "DISCO DETENIDO")
+        if (state.isStopped || !state.isRunning) {
+          dom.statusLed.className = "led-bulb led-red";
+          dom.statusBanner.textContent = "DISCO DETENIDO";
+        } else if (state.isBrakeActive) {
+          dom.statusLed.className = "led-bulb led-red";
+          const gapLabel = Number.isInteger(state.airGapMm)
+            ? state.airGapMm.toFixed(0)
+            : state.airGapMm.toFixed(1);
+          dom.statusBanner.textContent = `FRENANDO: ${gapLabel} mm`;
+        } else {
+          dom.statusLed.className = "led-bulb led-green";
+          dom.statusBanner.textContent = "GIRO LIBRE";
+        }
+
+        // Actualizar también el HUD de 4 fases y 4 simulaciones en el espacio amarillo
+        updateSceneOverlayHUD();
+
+        // 6.2 Velocidad angular en rad/s y constante de tiempo activa T
+        const omega = (state.N * 2.0 * Math.PI) / 60.0;
+        const activeTau = computeTotalTau(state.airGapMm, state.isBrakeActive);
+        dom.omegaReadout.textContent = `ω = ${omega.toFixed(2)} rad/s`;
+        dom.tauBadge.textContent = `T = ${activeTau.toFixed(2)} s`;
+
+        // 6.3 Etiqueta y color del entrehierro seleccionado
+        const gapColor = getGapColor(state.airGapMm);
+        dom.airGapValueBadge.textContent = `${state.airGapMm.toFixed(1)} mm`;
+        dom.airGapValueBadge.style.backgroundColor = gapColor;
+
+        // 6.4 Resumen analítico del modelo de primer orden para el entrehierro d
+        const Te = computeTe(state.airGapMm);
+        const TeqBrake = computeTotalTau(state.airGapMm, true);
+        const tTheo = TeqBrake * Math.log(PHYSICS.N0 / PHYSICS.N_STOP);
+        dom.teReadout.textContent = `${Te.toFixed(3)} s`;
+        dom.teqReadout.textContent = `${TeqBrake.toFixed(3)} s (con freno)`;
+        dom.tTheoReadout.textContent = `${tTheo.toFixed(2)} s`;
+
+        // 6.5 Panel de datos en vivo (5 tarjetas de telemetría)
+        const Bd = computeMagneticFieldB(state.airGapMm / 1000.0);
+        dom.metricN.textContent = `${state.N.toFixed(1)} rpm`;
+        dom.metricTime.textContent = `${state.elapsedTime.toFixed(2)} s`;
+        dom.metricB.textContent = `${Bd.toFixed(4)} T`;
+        dom.metricBSub.textContent = `Para d = ${state.airGapMm.toFixed(1)} mm`;
+
+        if (state.stopTimeFinal !== null) {
+          dom.metricStopTime.textContent = `${state.stopTimeFinal.toFixed(2)} s`;
+          const reductionPct =
+            ((PHYSICS.T_NO_BRAKE_REF - state.stopTimeFinal) / PHYSICS.T_NO_BRAKE_REF) * 100.0;
+          dom.metricReduction.textContent = `${reductionPct.toFixed(1)} %`;
+        } else {
+          dom.metricStopTime.textContent = "—";
+          dom.metricReduction.textContent = "—";
+        }
+      }
+
+      /* ======================================================================
+         7. ESCENA 3D DE LA MAQUETA (THREE.JS — REPLICANDO EL PROTOTIPO DEL VIDEO)
+         ====================================================================== */
+      const MAQUETA_DIM = {
+        Y_DISK_CENTER: 56.0,   // Altura del centro del disco de aluminio (mm)
+        DISK_THICKNESS: 3.2,   // Espesor del disco de aluminio (mm)
+        Y_DISK_TOP: 57.6,      // Cara superior del disco (56.0 + 3.2 / 2)
+        Y_MAGNET_RETRACTED: 75.5, // Altura inferior del imán en reposo (mm)
+        MAGNET_HEIGHT: 10.0,   // L = 0.010 m = 10 mm
+        MAGNET_RADIUS: 10.0,   // R = 0.010 m = 10 mm (Ø 20 mm)
+        PILLAR_RADIUS_POS: 68.0 // Radio de ubicación de los 4 postes sobre la base (mm)
+      };
+
+      const scene3D = {
+        renderer: null,
+        scene: null,
+        camera: null,
+        diskGroup: null,
+        armAssemblies: [],
+        eddyRings: [],
+        pushButtonCap: null,
+        speedLevelBar: null,
+        // Cámara orbital esférica (ángulos iniciales idénticos a la toma del video)
+        camAzimuth: 0.66,
+        camElevation: 0.52,
+        camRadius: 294,
+        target: new THREE.Vector3(0, 31, 0),
+        isDragging: false,
+        prevPointerX: 0,
+        prevPointerY: 0
+      };
+
+      /**
+       * Genera textura procedural de aluminio cepillado con las 4 marcas radiales
+       * y los 4 tornillos de sujeción del disco Ø100 mm.
+       */
+      function createAluminumDiskTexture() {
+        const size = 512;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Fondo metálico aluminio
+        const grad = ctx.createRadialGradient(cx - 45, cy - 45, 16, cx, cy, size * 0.5);
+        grad.addColorStop(0, "#e2e8f0");
+        grad.addColorStop(0.55, "#cbd5e1");
+        grad.addColorStop(0.92, "#94a3b8");
+        grad.addColorStop(1, "#64748b");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Surcos concéntricos sutiles de torneado
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+        ctx.lineWidth = 1.5;
+        for (const r of [75, 120, 178, 224]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 4 marcas radiales a 0°, 90°, 180°, 270°
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate((i * Math.PI) / 2);
+
+          ctx.beginPath();
+          ctx.moveTo(46, 0);
+          ctx.lineTo(238, 0);
+          ctx.strokeStyle = i === 0 ? "#b91c1c" : "#1e293b";
+          ctx.lineWidth = i === 0 ? 7 : 5;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(216, 0, 8, 0, Math.PI * 2);
+          ctx.fillStyle = i === 0 ? "#dc2626" : "#334155";
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 4 puntos oscuros de pernos alrededor del cubo central (visibles en el video)
+        for (let i = 0; i < 4; i++) {
+          const ang = (i * Math.PI) / 2 + Math.PI / 4;
+          const bx = cx + Math.cos(ang) * 76;
+          const by = cy + Math.sin(ang) * 76;
+          ctx.beginPath();
+          ctx.arc(bx, by, 7, 0, Math.PI * 2);
+          ctx.fillStyle = "#334155";
+          ctx.fill();
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      /**
+       * Genera textura procedural de la tapa superior del motor verde
+       * con sectores radiales alternados verde y plata (como en el video).
+       */
+      function createMotorTopTexture() {
+        const size = 256;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const cx = size / 2;
+        const cy = size / 2;
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillRect(0, 0, size, size);
+
+        const sectors = 8;
+        for (let i = 0; i < sectors; i++) {
+          const start = (i * 2 * Math.PI) / sectors;
+          const end = start + Math.PI / sectors;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, size * 0.46, start, end);
+          ctx.closePath();
+          ctx.fillStyle = "#0a6617";
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+        ctx.lineWidth = 10;
+        ctx.strokeStyle = "#94a3b8";
+        ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      /**
+       * Actualiza la posición de la cámara orbital según azimut, elevación y radio.
+       */
+      function updateCameraOrbit() {
+        if (!scene3D.camera) return;
+        const r = scene3D.camRadius;
+        const elev = scene3D.camElevation;
+        const azim = scene3D.camAzimuth;
+
+        scene3D.camera.position.set(
+          scene3D.target.x + r * Math.cos(elev) * Math.sin(azim),
+          scene3D.target.y + r * Math.sin(elev),
+          scene3D.target.z + r * Math.cos(elev) * Math.cos(azim)
+        );
+        scene3D.camera.lookAt(scene3D.target);
+      }
+
+      /**
+       * Construye la escena 3D completa de la maqueta física en Three.js.
+       */
+      function initScene3D() {
+        if (typeof THREE === "undefined") return;
+
+        const renderer = new THREE.WebGLRenderer({
+          canvas: dom.sceneCanvas,
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        scene3D.renderer = renderer;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xfcfce8);
+        scene3D.scene = scene;
+
+        const camera = new THREE.PerspectiveCamera(36, 1.35, 1, 1500);
+        scene3D.camera = camera;
+        updateCameraOrbit();
+
+        // Iluminación de estudio limpia y cálida
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0xe2e8f0, 0.72);
+        hemiLight.position.set(0, 220, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.68);
+        dirLight.position.set(115, 195, 145);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 20;
+        dirLight.shadow.camera.far = 520;
+        const dBound = 135;
+        dirLight.shadow.camera.left = -dBound;
+        dirLight.shadow.camera.right = dBound;
+        dirLight.shadow.camera.top = dBound;
+        dirLight.shadow.camera.bottom = -dBound;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0xf1f5f9, 0.25);
+        fillLight.position.set(-120, 85, -110);
+        scene.add(fillLight);
+
+        // Materiales reutilizables
+        const matWoodBase = new THREE.MeshStandardMaterial({
+          color: 0x7c3e10,
+          roughness: 0.72,
+          metalness: 0.04
+        });
+        const matMotorGreen = new THREE.MeshStandardMaterial({
+          color: 0x0a6617,
+          roughness: 0.45,
+          metalness: 0.15
+        });
+        const matSilverMetal = new THREE.MeshStandardMaterial({
+          color: 0xa3abb5,
+          roughness: 0.35,
+          metalness: 0.65
+        });
+        const matDarkSteel = new THREE.MeshStandardMaterial({
+          color: 0x64748b,
+          roughness: 0.4,
+          metalness: 0.6
+        });
+        const matMagnetRed = new THREE.MeshStandardMaterial({
+          color: 0xdc2626,
+          roughness: 0.28,
+          metalness: 0.22
+        });
+
+        // 1) Base de madera marrón con esquinas redondeadas (cara superior en y = 0)
+        const baseW = 186;
+        const baseD = 186;
+        const cornerR = 10;
+        const baseH = 11;
+        const baseShape = new THREE.Shape();
+        const hw = baseW / 2;
+        const hd = baseD / 2;
+        baseShape.moveTo(-hw + cornerR, -hd);
+        baseShape.lineTo(hw - cornerR, -hd);
+        baseShape.quadraticCurveTo(hw, -hd, hw, -hd + cornerR);
+        baseShape.lineTo(hw, hd - cornerR);
+        baseShape.quadraticCurveTo(hw, hd, hw - cornerR, hd);
+        baseShape.lineTo(-hw + cornerR, hd);
+        baseShape.quadraticCurveTo(-hw, hd, -hw, hd - cornerR);
+        baseShape.lineTo(-hw, -hd + cornerR);
+        baseShape.quadraticCurveTo(-hw, -hd, -hw + cornerR, -hd);
+
+        const baseGeo = new THREE.ExtrudeGeometry(baseShape, {
+          depth: baseH,
+          bevelEnabled: true,
+          bevelThickness: 0.8,
+          bevelSize: 0.8,
+          bevelSegments: 3
+        });
+        baseGeo.rotateX(Math.PI / 2);
+        const baseMesh = new THREE.Mesh(baseGeo, matWoodBase);
+        baseMesh.position.y = -0.8;
+        baseMesh.receiveShadow = true;
+        scene.add(baseMesh);
+
+        // 2) Motor cilíndrico verde central + tapa sectorizada + bornera amarilla con cables
+        const motorFlange = new THREE.Mesh(
+          new THREE.CylinderGeometry(24, 24, 2.5, 48),
+          matSilverMetal
+        );
+        motorFlange.position.y = 1.25;
+        motorFlange.receiveShadow = true;
+        motorFlange.castShadow = true;
+        scene.add(motorFlange);
+
+        const motorBody = new THREE.Mesh(
+          new THREE.CylinderGeometry(21.5, 21.5, 33, 48),
+          matMotorGreen
+        );
+        motorBody.position.y = 19.0;
+        motorBody.castShadow = true;
+        motorBody.receiveShadow = true;
+        scene.add(motorBody);
+
+        const motorTopTex = createMotorTopTexture();
+        const motorTopCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(22.5, 22.5, 2.5, 48),
+          [
+            matSilverMetal,
+            new THREE.MeshStandardMaterial({ map: motorTopTex, roughness: 0.4, metalness: 0.3 }),
+            matSilverMetal
+          ]
+        );
+        motorTopCap.position.y = 36.75;
+        motorTopCap.castShadow = true;
+        scene.add(motorTopCap);
+
+        // Terminales amarillos frontales con cables rojo y negro
+        const matTerminalYellow = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
+        const matWireRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+        const matWireBlack = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
+
+        for (const side of [-1, 1]) {
+          const tx = side * 7.5;
+          const tz = 21.6;
+          const termBox = new THREE.Mesh(new THREE.BoxGeometry(4.2, 5.5, 3.8), matTerminalYellow);
+          termBox.position.set(tx, 14.5, tz);
+          termBox.castShadow = true;
+          scene.add(termBox);
+
+          const wireCyl = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.95, 0.95, 11.5, 12),
+            side < 0 ? matWireRed : matWireBlack
+          );
+          wireCyl.position.set(tx, 7.2, tz + 0.3);
+          scene.add(wireCyl);
+        }
+
+        // 3) Eje central y disco rotatorio de aluminio Ø100 mm
+        const shaftMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1, 2.1, 26, 24),
+          matSilverMetal
+        );
+        shaftMesh.position.y = 50.5;
+        shaftMesh.castShadow = true;
+        scene.add(shaftMesh);
+
+        const diskGroup = new THREE.Group();
+        diskGroup.position.set(0, MAQUETA_DIM.Y_DISK_CENTER, 0);
+        scene.add(diskGroup);
+        scene3D.diskGroup = diskGroup;
+
+        const diskTopTex = createAluminumDiskTexture();
+        const diskGeo = new THREE.CylinderGeometry(
+          PHYSICS.DISK_DIAMETER_MM / 2,
+          PHYSICS.DISK_DIAMETER_MM / 2,
+          MAQUETA_DIM.DISK_THICKNESS,
+          72
+        );
+        const diskMesh = new THREE.Mesh(diskGeo, [
+          matSilverMetal,
+          new THREE.MeshStandardMaterial({ map: diskTopTex, roughness: 0.32, metalness: 0.55 }),
+          matSilverMetal
+        ]);
+        diskMesh.castShadow = true;
+        diskMesh.receiveShadow = true;
+        diskGroup.add(diskMesh);
+
+        const hubCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(7.5, 7.5, 3.5, 32),
+          matDarkSteel
+        );
+        hubCap.position.y = MAQUETA_DIM.DISK_THICKNESS / 2 + 1.75;
+        hubCap.castShadow = true;
+        diskGroup.add(hubCap);
+
+        // 4) 4 Postes telescópicos en L + 4 imanes cilíndricos rojos (r = 35 mm)
+        // Ángulos dispuestos como en el video para visión despejada del disco y los 4 imanes
+        const pillarAngles = [0.62, 2.20, 3.76, 5.34];
+        const rPillar = MAQUETA_DIM.PILLAR_RADIUS_POS;
+        const rMagnet = PHYSICS.MAGNET_PITCH_MM; // 35 mm
+
+        scene3D.armAssemblies = [];
+        scene3D.eddyRings = [];
+
+        for (let i = 0; i < pillarAngles.length; i++) {
+          const ang = pillarAngles[i];
+          const cosA = Math.cos(ang);
+          const sinA = Math.sin(ang);
+
+          // Brida circular fija sobre la base
+          const flange = new THREE.Mesh(
+            new THREE.CylinderGeometry(9.5, 9.5, 2.8, 32),
+            matSilverMetal
+          );
+          flange.position.set(cosA * rPillar, 1.4, sinA * rPillar);
+          flange.castShadow = true;
+          flange.receiveShadow = true;
+          scene.add(flange);
+
+          // Poste cilíndrico interior fijo
+          const lowerPost = new THREE.Mesh(
+            new THREE.CylinderGeometry(4.0, 4.0, 56, 28),
+            matSilverMetal
+          );
+          lowerPost.position.set(cosA * rPillar, 29.5, sinA * rPillar);
+          lowerPost.castShadow = true;
+          lowerPost.receiveShadow = true;
+          scene.add(lowerPost);
+
+          // Conjunto móvil telescópico (camisa + viga horizontal en L + imán rojo)
+          // Sistema local del brazo: eje X apunta radialmente hacia afuera desde el centro
+          const armGroup = new THREE.Group();
+          armGroup.rotation.y = -ang;
+          scene.add(armGroup);
+
+          // Referencia vertical: y = 0 del armGroup corresponde a la cara inferior del imán rojo
+          const magH = MAQUETA_DIM.MAGNET_HEIGHT; // 10 mm
+          const magR = MAQUETA_DIM.MAGNET_RADIUS; // 10 mm
+
+          // Imán cilíndrico rojo de NdFeB ubicado exactamente a r = 35 mm
+          const magnetCyl = new THREE.Mesh(
+            new THREE.CylinderGeometry(magR, magR, magH, 36),
+            matMagnetRed
+          );
+          magnetCyl.position.set(rMagnet, magH / 2, 0);
+          magnetCyl.castShadow = true;
+          magnetCyl.receiveShadow = true;
+          armGroup.add(magnetCyl);
+
+          // Placa metálica superior de acople entre el imán y la viga
+          const collarH = 2.0;
+          const magCollar = new THREE.Mesh(
+            new THREE.CylinderGeometry(magR + 0.2, magR + 0.2, collarH, 36),
+            matSilverMetal
+          );
+          magCollar.position.set(rMagnet, magH + collarH / 2, 0);
+          armGroup.add(magCollar);
+
+          // Viga horizontal en voladizo (desde el poste en r = 68 mm hasta r = 28 mm)
+          const beamH = 5.5;
+          const beamLen = 45.5;
+          const beamCenterR = (rPillar + 5.5 + 28.0) / 2;
+          const beamY = magH + collarH + beamH / 2;
+          const beamMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(beamLen, beamH, 11.5),
+            matSilverMetal
+          );
+          beamMesh.position.set(beamCenterR, beamY, 0);
+          beamMesh.castShadow = true;
+          beamMesh.receiveShadow = true;
+          armGroup.add(beamMesh);
+
+          // Bloque guía rectangular bajo el codo de la viga (detalle visible en frame00088)
+          const lugMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(6.5, 9.5, 6.5),
+            matDarkSteel
+          );
+          lugMesh.position.set(rPillar - 6.2, beamY - beamH / 2 - 4.75, 0);
+          lugMesh.castShadow = true;
+          armGroup.add(lugMesh);
+
+          // Camisa telescópica exterior que se desliza verticalmente sobre el poste fijo
+          const sleeveH = 33.0;
+          const sleeveMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(5.5, 5.5, sleeveH, 28),
+            matSilverMetal
+          );
+          sleeveMesh.position.set(rPillar, beamY + beamH / 2 - sleeveH / 2, 0);
+          sleeveMesh.castShadow = true;
+          armGroup.add(sleeveMesh);
+
+          armGroup.position.y = MAQUETA_DIM.Y_MAGNET_RETRACTED;
+          scene3D.armAssemblies.push(armGroup);
+
+          // Anillos concéntricos 3D de corrientes de Eddy sobre la superficie del disco (y = 57.85 mm)
+          const mx = cosA * rMagnet;
+          const mz = sinA * rMagnet;
+          for (let ringIdx = 0; ringIdx < 3; ringIdx++) {
+            const ringGeo = new THREE.RingGeometry(0.82, 1.0, 40);
+            ringGeo.rotateX(-Math.PI / 2);
+            const ringMat = new THREE.MeshBasicMaterial({
+              color: ringIdx % 2 === 0 ? 0x0284c7 : 0xf59e0b,
+              transparent: true,
+              opacity: 0.0,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            });
+            const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+            ringMesh.position.set(mx, MAQUETA_DIM.Y_DISK_TOP + 0.22 + ringIdx * 0.04, mz);
+            ringMesh.visible = false;
+            scene.add(ringMesh);
+            scene3D.eddyRings.push({
+              mesh: ringMesh,
+              phaseOffset: ringIdx / 3.0
+            });
+          }
+        }
+
+        // 5) Pulsador rojo en esquina frontal-izquierda (replicando el switch del video)
+        const swX = -72;
+        const swZ = 72;
+        const swBase = new THREE.Mesh(
+          new THREE.BoxGeometry(19, 4.5, 19),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+        );
+        swBase.position.set(swX, 2.25, swZ);
+        swBase.castShadow = true;
+        swBase.receiveShadow = true;
+        scene.add(swBase);
+
+        const swCollar = new THREE.Mesh(
+          new THREE.CylinderGeometry(7.2, 7.8, 2.2, 28),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 })
+        );
+        swCollar.position.set(swX, 5.2, swZ);
+        scene.add(swCollar);
+
+        const swCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(5.4, 5.4, 3.2, 28),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 })
+        );
+        swCap.position.set(swX, 6.8, swZ);
+        swCap.castShadow = true;
+        scene.add(swCap);
+        scene3D.pushButtonCap = swCap;
+
+        // 6) Barra vertical indicadora de velocidad cian en esquina frontal-derecha (como en el video)
+        const indX = 72;
+        const indZ = 72;
+        const indPad = new THREE.Mesh(
+          new THREE.BoxGeometry(10, 1.5, 10),
+          matSilverMetal
+        );
+        indPad.position.set(indX, 0.75, indZ);
+        indPad.receiveShadow = true;
+        scene.add(indPad);
+
+        const indBar = new THREE.Mesh(
+          new THREE.BoxGeometry(6.5, 1.0, 6.5),
+          new THREE.MeshStandardMaterial({
+            color: 0x2dd4bf,
+            emissive: 0x0d9488,
+            emissiveIntensity: 0.35,
+            roughness: 0.3
+          })
+        );
+        indBar.position.set(indX, 2.25, indZ);
+        indBar.castShadow = true;
+        scene.add(indBar);
+        scene3D.speedLevelBar = indBar;
+
+        // 7) Eventos de órbita y zoom interactivo (ratón y pantalla táctil)
+        const canvas = dom.sceneCanvas;
+        canvas.addEventListener("mousedown", (e) => {
+          scene3D.isDragging = true;
+          scene3D.prevPointerX = e.clientX;
+          scene3D.prevPointerY = e.clientY;
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          if (!scene3D.isDragging) return;
+          const dx = e.clientX - scene3D.prevPointerX;
+          const dy = e.clientY - scene3D.prevPointerY;
+          scene3D.prevPointerX = e.clientX;
+          scene3D.prevPointerY = e.clientY;
+          scene3D.camAzimuth -= dx * 0.008;
+          scene3D.camElevation = Math.min(1.42, Math.max(0.12, scene3D.camElevation + dy * 0.007));
+          updateCameraOrbit();
+        });
+
+        window.addEventListener("mouseup", () => {
+          scene3D.isDragging = false;
+        });
+
+        canvas.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            scene3D.camRadius = Math.min(380, Math.max(135, scene3D.camRadius + e.deltaY * 0.14));
+            updateCameraOrbit();
+          },
+          { passive: false }
+        );
+
+        canvas.addEventListener(
+          "touchstart",
+          (e) => {
+            if (e.touches.length === 1) {
+              scene3D.isDragging = true;
+              scene3D.prevPointerX = e.touches[0].clientX;
+              scene3D.prevPointerY = e.touches[0].clientY;
+            }
+          },
+          { passive: true }
+        );
+
+        canvas.addEventListener(
+          "touchmove",
+          (e) => {
+            if (!scene3D.isDragging || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - scene3D.prevPointerX;
+            const dy = e.touches[0].clientY - scene3D.prevPointerY;
+            scene3D.prevPointerX = e.touches[0].clientX;
+            scene3D.prevPointerY = e.touches[0].clientY;
+            scene3D.camAzimuth -= dx * 0.009;
+            scene3D.camElevation = Math.min(1.42, Math.max(0.12, scene3D.camElevation + dy * 0.008));
+            updateCameraOrbit();
+          },
+          { passive: true }
+        );
+
+        canvas.addEventListener("touchend", () => {
+          scene3D.isDragging = false;
+        });
+      }
+
+      /**
+       * Actualiza las poses cinemáticas de la maqueta 3D y renderiza el cuadro WebGL.
+       */
+      function renderScene3D() {
+        if (!scene3D.renderer || !scene3D.scene || !scene3D.camera) return;
+
+        const rect = dom.sceneContainer.getBoundingClientRect();
+        const width = Math.max(240, Math.floor(rect.width));
+        const height = Math.max(220, Math.floor(rect.height));
+
+        if (
+          dom.sceneCanvas.width !== Math.floor(width * scene3D.renderer.getPixelRatio()) ||
+          dom.sceneCanvas.height !== Math.floor(height * scene3D.renderer.getPixelRatio())
+        ) {
+          scene3D.renderer.setSize(width, height, false);
+          scene3D.camera.aspect = width / height;
+          scene3D.camera.updateProjectionMatrix();
+        }
+
+        // Rotación del disco de aluminio según el ángulo acumulado state.theta
+        if (scene3D.diskGroup) {
+          scene3D.diskGroup.rotation.y = -state.theta;
+        }
+
+        // Descenso/retracción telescópica de los 4 brazos e imanes rojos según entrehierro d (mm)
+        const targetEngagedY = MAQUETA_DIM.Y_DISK_TOP + state.airGapMm;
+        const currentMagnetBottomY =
+          MAQUETA_DIM.Y_MAGNET_RETRACTED +
+          (targetEngagedY - MAQUETA_DIM.Y_MAGNET_RETRACTED) * state.magnetApproach;
+
+        for (let i = 0; i < scene3D.armAssemblies.length; i++) {
+          scene3D.armAssemblies[i].position.y = currentMagnetBottomY;
+        }
+
+        // Depresión del pulsador rojo frontal cuando se activa el freno
+        if (scene3D.pushButtonCap) {
+          scene3D.pushButtonCap.position.y = 6.8 - 1.45 * state.magnetApproach;
+        }
+
+        // Altura de la barra cian frontal-derecha proporcional a N / N0
+        if (scene3D.speedLevelBar) {
+          const normN = Math.max(0.0, Math.min(1.0, state.N / PHYSICS.N0));
+          const barHeight = 1.5 + 31.0 * normN;
+          scene3D.speedLevelBar.scale.y = barHeight;
+          scene3D.speedLevelBar.position.y = 1.5 + barHeight / 2;
+        }
+
+        // Animación de anillos concéntricos de corrientes de Eddy sobre el disco
+        const showEddy = state.isBrakeActive && state.N > PHYSICS.N_STOP && state.magnetApproach > 0.2;
+        const Bd = computeMagneticFieldB(state.airGapMm / 1000.0);
+        const fieldNorm = Math.min(1.0, Math.max(0.25, Bd / B_AT_2MM));
+        const speedNorm = Math.min(1.0, state.N / PHYSICS.N0);
+
+        for (let i = 0; i < scene3D.eddyRings.length; i++) {
+          const item = scene3D.eddyRings[i];
+          if (!showEddy) {
+            item.mesh.visible = false;
+            continue;
+          }
+          item.mesh.visible = true;
+          const wave = (state.eddyPhase + item.phaseOffset) % 1.0;
+          const radius = MAQUETA_DIM.MAGNET_RADIUS * (0.55 + wave * 1.35);
+          item.mesh.scale.set(radius, 1, radius);
+          item.mesh.material.opacity =
+            (1.0 - wave) * 0.78 * state.magnetApproach * fieldNorm * (0.35 + 0.65 * speedNorm);
+        }
+
+        scene3D.renderer.render(scene3D.scene, scene3D.camera);
+      }
+
+      /* ======================================================================
+         8. RENDERIZADO DE LA GRÁFICA EN VIVO N(t)
+         ====================================================================== */
+      function renderLiveChart() {
+        const { width, height, dpr } = resizeCanvasToContainer(dom.chartCanvas, dom.chartContainer);
+        const ctx = chartCtx;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        // Fondo blanco limpio
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, width, height);
+
+        // Márgenes internos del área de trazado
+        const pad = { top: 24, right: 24, bottom: 42, left: 54 };
+        const plotW = Math.max(100, width - pad.left - pad.right);
+        const plotH = Math.max(100, height - pad.top - pad.bottom);
+
+        // Determinar escala dinámica del eje X (Tiempo en segundos)
+        const showRef = dom.chkReference.checked;
+        let maxTimeX = 12.0;
+        if (showRef) {
+          maxTimeX = Math.max(72.0, state.elapsedTime + 2.0);
+        } else {
+          const baseSpan = state.stopTimeFinal !== null
+            ? Math.max(6.0, state.stopTimeFinal * 1.25)
+            : Math.max(10.0, state.elapsedTime * 1.2);
+          maxTimeX = Math.ceil(baseSpan);
+        }
+
+        const maxRpmY = 160.0;
+
+        // Funciones de transformación coordenadas físicas -> píxeles
+        const xToPx = (t) => pad.left + (t / maxTimeX) * plotW;
+        const yToPx = (rpm) => pad.top + plotH - (rpm / maxRpmY) * plotH;
+
+        // 8.1 Rejilla horizontal (RPM) y vertical (Tiempo)
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = 1;
+        ctx.font = "11px ui-monospace, SFMono-Regular, monospace";
+        ctx.fillStyle = "#475569";
+
+        // Ticks eje Y cada 25 rpm
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let rpm = 0; rpm <= 150; rpm += 25) {
+          const y = yToPx(rpm);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+          ctx.fillText(`${rpm}`, pad.left - 8, y);
+        }
+
+        // Ticks eje X adaptativos
+        const rawStep = maxTimeX / 6;
+        const niceSteps = [1, 2, 5, 10, 15, 20];
+        const xStep = niceSteps.find((s) => s >= rawStep) || 10;
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        for (let t = 0; t <= maxTimeX; t += xStep) {
+          const x = xToPx(t);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotH);
+          ctx.stroke();
+          ctx.fillText(`${t}s`, x, pad.top + plotH + 7);
+        }
+
+        // Ejes principales
+        ctx.strokeStyle = "#64748b";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top);
+        ctx.lineTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        // Títulos de ejes
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "600 11.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Tiempo transcurrido t (s)", pad.left + plotW / 2, height - 14);
+
+        ctx.save();
+        ctx.translate(15, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText("Velocidad N (rpm)", 0, 0);
+        ctx.restore();
+
+        // 8.2 Línea punteada horizontal en el umbral de detención N = 5 rpm
+        const yThreshold = yToPx(PHYSICS.N_STOP);
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, yThreshold);
+        ctx.lineTo(pad.left + plotW, yThreshold);
+        ctx.stroke();
+
+        ctx.fillStyle = "#b91c1c";
+        ctx.font = "600 10.5px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("Umbral detención (5 rpm)", pad.left + plotW - 4, yThreshold - 3);
+        ctx.restore();
+
+        // 8.3 Curva de referencia sin freno: N_ref(t) = 150 * exp(-t / 20)
+        if (showRef) {
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+
+          const tMaxRef = Math.min(maxTimeX, PHYSICS.T_NO_BRAKE_REF);
+          const samples = 140;
+          for (let i = 0; i <= samples; i++) {
+            const t = (tMaxRef * i) / samples;
+            const nVal = PHYSICS.N0 * Math.exp(-t / PHYSICS.T_FRIC);
+            const px = xToPx(t);
+            const py = yToPx(nVal);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+
+          // Punto de referencia en 68.02 s
+          if (PHYSICS.T_NO_BRAKE_REF <= maxTimeX) {
+            const rx = xToPx(PHYSICS.T_NO_BRAKE_REF);
+            const ry = yToPx(PHYSICS.N_STOP);
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#64748b";
+            ctx.beginPath();
+            ctx.arc(rx, ry, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.font = "600 10px ui-monospace, monospace";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "bottom";
+            ctx.fillText("68.02 s", rx, ry - 7);
+          }
+          ctx.restore();
+        }
+
+        // 8.4 Curva experimental en tiempo real N(t)
+        if (state.history.length > 0) {
+          ctx.save();
+          ctx.lineWidth = 3;
+          ctx.lineJoin = "round";
+          ctx.lineCap = "round";
+
+          for (let i = 1; i < state.history.length; i++) {
+            const p0 = state.history[i - 1];
+            const p1 = state.history[i];
+            ctx.beginPath();
+            ctx.strokeStyle = p1.color;
+            ctx.moveTo(xToPx(p0.t), yToPx(p0.N));
+            ctx.lineTo(xToPx(p1.t), yToPx(p1.N));
+            ctx.stroke();
+          }
+
+          // Punto actual en el extremo de la curva
+          const lastPt = state.history[state.history.length - 1];
+          ctx.fillStyle = lastPt.color;
+          ctx.beginPath();
+          ctx.arc(xToPx(lastPt.t), yToPx(lastPt.N), 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 8.5 Marcador del instante de detención final (cuando N cruza 5 rpm)
+        if (state.stopTimeFinal !== null) {
+          const sx = xToPx(state.stopTimeFinal);
+          const sy = yToPx(PHYSICS.N_STOP);
+          const markerColor = getGapColor(state.airGapMm);
+
+          ctx.save();
+          // Línea vertical punteada hasta el eje de tiempo
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = markerColor;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx, pad.top + plotH);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Círculo resaltado en (t_det, 5 rpm)
+          ctx.beginPath();
+          ctx.arc(sx, sy, 6.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffffff";
+          ctx.fill();
+          ctx.lineWidth = 2.8;
+          ctx.strokeStyle = markerColor;
+          ctx.stroke();
+
+          // Etiqueta con el tiempo exacto de detención
+          const tagText = `Detención: ${state.stopTimeFinal.toFixed(2)} s`;
+          ctx.font = "700 11px ui-monospace, monospace";
+          const textW = ctx.measureText(tagText).width;
+          const boxW = textW + 12;
+          const boxH = 20;
+          const tagX = Math.min(pad.left + plotW - boxW, Math.max(pad.left + 4, sx - boxW / 2));
+          const tagY = Math.max(pad.top + 4, sy - 30);
+
+          ctx.fillStyle = markerColor;
+          ctx.beginPath();
+          ctx.roundRect(tagX, tagY, boxW, boxH, 4);
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(tagText, tagX + boxW / 2, tagY + boxH / 2);
+          ctx.restore();
+        }
+
+        // 8.6 Leyenda compacta en la esquina superior derecha del gráfico
+        ctx.save();
+        const activeColor = getGapColor(state.airGapMm);
+        const legX = pad.left + plotW - 185;
+        const legY = pad.top + 8;
+
+        ctx.fillStyle = "rgba(248, 250, 252, 0.92)";
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(legX, legY, 177, showRef ? 44 : 26, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        // Muestra curva activa
+        ctx.strokeStyle = activeColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(legX + 10, legY + 13);
+        ctx.lineTo(legX + 30, legY + 13);
+        ctx.stroke();
+
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "600 10.5px sans-serif";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`N(t) ensayo (d = ${state.airGapMm.toFixed(1)} mm)`, legX + 36, legY + 13);
+
+        if (showRef) {
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = "#64748b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(legX + 10, legY + 31);
+          ctx.lineTo(legX + 30, legY + 31);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = "#475569";
+          ctx.fillText("Ref. sin freno (T = 20 s)", legX + 36, legY + 31);
+        }
+        ctx.restore();
+
+        ctx.restore();
+      }
+
+      /* ======================================================================
+         9. INTEGRACIÓN NUMÉRICA CON requestAnimationFrame Y dt REAL DEL RELOJ
+         ====================================================================== */
+      function stepSimulation(timestampMs) {
+        if (state.lastFrameTimestamp === null) {
+          state.lastFrameTimestamp = timestampMs;
+        }
+
+        // dt real del reloj en segundos (limitado a 50 ms para estabilidad ante cambio de pestaña)
+        const rawDt = (timestampMs - state.lastFrameTimestamp) / 1000.0;
+        const dt = Math.min(Math.max(rawDt, 0.0), 0.05);
+        state.lastFrameTimestamp = timestampMs;
+
+        // Suavizado visual de acercamiento/retracción de los imanes
+        const targetApproach = state.isBrakeActive ? 1.0 : 0.0;
+        const approachSpeed = 7.5; // 1/s
+        state.magnetApproach += (targetApproach - state.magnetApproach) * Math.min(1.0, dt * approachSpeed);
+
+        if (state.isRunning && !state.isStopped && dt > 0) {
+          const tau = computeTotalTau(state.airGapMm, state.isBrakeActive);
+          const prevN = state.N;
+          const prevT = state.elapsedTime;
+
+          // Sub-integración RK4 del modelo de primer orden: dN/dt = -N / T
+          const subSteps = 4;
+          const h = dt / subSteps;
+          let currentN = prevN;
+          for (let s = 0; s < subSteps; s++) {
+            const k1 = -currentN / tau;
+            const k2 = -(currentN + 0.5 * h * k1) / tau;
+            const k3 = -(currentN + 0.5 * h * k2) / tau;
+            const k4 = -(currentN + h * k3) / tau;
+            currentN += (h / 6.0) * (k1 + 2 * k2 + 2 * k3 + k4);
+          }
+
+          const newTime = prevT + dt;
+
+          // Verificar si se cruzó el umbral de detención N <= 5 rpm en este paso
+          if (currentN <= PHYSICS.N_STOP) {
+            // Interpolación logarítmica exacta del instante de cruce por 5 rpm
+            const frac = prevN > PHYSICS.N_STOP
+              ? Math.log(prevN / PHYSICS.N_STOP) / Math.log(prevN / Math.max(currentN, 1e-6))
+              : 0.0;
+            const interpolatedTime = prevT + dt * Math.min(1.0, Math.max(0.0, frac));
+            const exactStopTime = state.isIdealRun
+              ? computeTotalTau(state.airGapMm, true) * Math.log(PHYSICS.N0 / PHYSICS.N_STOP)
+              : interpolatedTime;
+
+            state.elapsedTime = exactStopTime;
+            state.stopTimeFinal = exactStopTime;
+            state.N = 0.0; // El disco queda completamente detenido
+            state.isRunning = false;
+            state.isStopped = true;
+
+            // Registrar tiempo medido si corresponde a una de las 4 simulaciones (8, 6, 4 o 2 mm)
+            if (Number.isInteger(state.airGapMm) && Object.prototype.hasOwnProperty.call(state.measuredTimes, state.airGapMm)) {
+              state.measuredTimes[state.airGapMm] = exactStopTime;
+            }
+
+            state.history.push({
+              t: exactStopTime,
+              N: PHYSICS.N_STOP,
+              color: getGapColor(state.airGapMm)
+            });
+          } else {
+            state.N = currentN;
+            state.elapsedTime = newTime;
+
+            // Actualizar ángulo del disco (omega = N * 2*pi / 60) y fase de corrientes de Eddy
+            const omega = (state.N * 2.0 * Math.PI) / 60.0;
+            state.theta = (state.theta + omega * dt) % (Math.PI * 2.0);
+            state.eddyPhase = (state.eddyPhase + dt * (1.2 + (state.N / PHYSICS.N0) * 2.4)) % 1.0;
+
+            // Guardar punto en el historial de la gráfica (~30 Hz para curva suave)
+            if (state.elapsedTime - state.lastSampleTime >= 0.03) {
+              state.history.push({
+                t: state.elapsedTime,
+                N: state.N,
+                color: getGapColor(state.airGapMm)
+              });
+              state.lastSampleTime = state.elapsedTime;
+            }
+          }
+        }
+
+        updateTelemetryUI();
+        renderScene3D();
+        renderLiveChart();
+
+        requestAnimationFrame(stepSimulation);
+      }
+
+      /* ======================================================================
+         10. MANEJADORES DE EVENTOS DE CONTROLES
+         ====================================================================== */
+      dom.airGapSlider.addEventListener("input", (e) => {
+        state.airGapMm = parseFloat(e.target.value);
+        state.isIdealRun = false;
+        updateTelemetryUI();
+      });
+
+      // Selección directa mediante clic en cualquiera de las 4 tarjetas de simulación del visor
+      dom.simCards.forEach((card) => {
+        card.addEventListener("click", () => {
+          const selectedGap = parseFloat(card.dataset.gap);
+          state.airGapMm = selectedGap;
+          state.isIdealRun = false;
+          dom.airGapSlider.value = String(selectedGap);
+          showNotice("");
+          updateTelemetryUI();
+        });
+      });
+
+      // Botón: Iniciar giro (acelera/inicia el disco a N0 = 150 rpm en giro libre)
+      dom.btnStart.addEventListener("click", () => {
+        state.N = PHYSICS.N0;
+        state.elapsedTime = 0.0;
+        state.stopTimeFinal = null;
+        state.isRunning = true;
+        state.isStopped = false;
+        state.isBrakeActive = false;
+        state.isIdealRun = false;
+        state.lastSampleTime = 0.0;
+        state.history = [{
+          t: 0.0,
+          N: PHYSICS.N0,
+          color: getGapColor(state.airGapMm)
+        }];
+        showNotice("");
+        updateTelemetryUI();
+      });
+
+      // Botón: Activar freno (acopla los 4 imanes de NdFeB al entrehierro d)
+      dom.btnBrake.addEventListener("click", () => {
+        if (!state.isRunning || state.N <= PHYSICS.N_STOP) {
+          showNotice("Presione primero «Iniciar giro» o use «Medido ideal».");
+          return;
+        }
+        state.isBrakeActive = true;
+        showNotice("");
+        updateTelemetryUI();
+      });
+
+      // Botón: Liberar (retrae los imanes y deja solo la fricción de rodamientos T_fric = 20 s)
+      dom.btnRelease.addEventListener("click", () => {
+        state.isBrakeActive = false;
+        state.isIdealRun = false;
+        showNotice("");
+        updateTelemetryUI();
+      });
+
+      // Botón: Reiniciar (restablece condiciones iniciales y limpia la gráfica)
+      dom.btnReset.addEventListener("click", () => {
+        state.N = 0.0;
+        state.theta = 0.0;
+        state.elapsedTime = 0.0;
+        state.isRunning = false;
+        state.isBrakeActive = false;
+        state.isStopped = true;
+        state.isIdealRun = false;
+        state.stopTimeFinal = null;
+        state.magnetApproach = 0.0;
+        state.history = [];
+        state.lastSampleTime = -1;
+        showNotice("");
+        updateTelemetryUI();
+      });
+
+      // Botón: Medido ideal (en cualquier fase, arranca N0 = 150 rpm con freno activo simultáneo)
+      dom.btnIdealMeasure.addEventListener("click", () => {
+        state.N = PHYSICS.N0;
+        state.elapsedTime = 0.0;
+        state.stopTimeFinal = null;
+        state.isRunning = true;
+        state.isStopped = false;
+        state.isBrakeActive = true;
+        state.isIdealRun = true;
+        state.magnetApproach = 1.0;
+        state.lastSampleTime = 0.0;
+        state.history = [{
+          t: 0.0,
+          N: PHYSICS.N0,
+          color: getGapColor(state.airGapMm)
+        }];
+        showNotice("");
+        updateTelemetryUI();
+      });
+
+      dom.chkReference.addEventListener("change", () => {
+        renderLiveChart();
+      });
+
+      dom.btnResetCam.addEventListener("click", () => {
+        scene3D.camAzimuth = 0.66;
+        scene3D.camElevation = 0.52;
+        scene3D.camRadius = 294;
+        updateCameraOrbit();
+      });
+
+      /* ======================================================================
+         11. INICIALIZACIÓN AL CARGAR LA PÁGINA
+         ====================================================================== */
+      window.addEventListener("load", () => {
+        initScene3D();
+        updateTelemetryUI();
+        renderScene3D();
+        renderLiveChart();
+        requestAnimationFrame(stepSimulation);
+      });
+    })();
+  </script>
+</body>
+</html>
